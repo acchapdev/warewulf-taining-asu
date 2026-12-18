@@ -95,7 +95,9 @@ If you downloaded the files from the Files tab, check these first:
 ### 3. Turn on Pages
 
 Repository **Settings → Pages → Build and deployment → Source: GitHub
-Actions**. Do not pick "Deploy from a branch".
+Actions**. Do not pick "Deploy from a branch". Do this before the first run,
+or the workflow stops at `configure-pages` with "Get Pages site failed" (see
+*If the workflow fails* below).
 
 ### 4. First deploy
 
@@ -128,6 +130,30 @@ enough; no rebuild locally.
   progress on `github.io` is separate from `localhost:8080` and `localhost:5173`.
 - No secrets or tokens are needed; the workflow uses the built-in
   `GITHUB_TOKEN` via the `pages` and `id-token` permissions.
+
+### If the workflow fails
+
+**`Get Pages site failed. Please verify that the repository has Pages enabled
+and configured to build using GitHub Actions`** (from `actions/configure-pages`)
+
+The build itself succeeded (`npm ci`, `npm run build`, `dist/` produced) — the
+workflow only stopped because the repository has no Pages site yet. GitHub does
+not create one for you, and the workflow's token is not allowed to create it.
+
+Fix, once per repository:
+
+1. **Settings → Pages**
+2. Under **Build and deployment → Source**, choose **GitHub Actions**.
+   (If you see a "GitHub Pages" template picker, just click **Configure** /
+   **Save** — the workflow file already exists, so do not commit the template.)
+3. Go to **Actions → Deploy to GitHub Pages → Run workflow** (branch `main`).
+
+The `deploy` job then runs and the site is live at
+`https://<you>.github.io/<repo>/`. Every later push deploys on its own.
+
+If the **Source** dropdown is greyed out or says Pages is disabled for the
+organisation, an org admin has to allow Pages for the repo (Settings → Pages,
+or the org's Pages policy).
 
 ## Layout
 
