@@ -6,6 +6,9 @@ import tailwindcss from "@tailwindcss/vite";
 const preview = process.env.OBLETH_PREVIEW_ORIGIN;
 
 export default defineConfig({
+  // Relative base so the built site works at any path: GitHub Pages project
+  // sites (/<repo>/), a custom domain, or nginx at the root of a container.
+  base: "./",
   plugins: [react(), tailwindcss()],
   server: {
     allowedHosts: preview ? [new URL(preview).hostname] : [],

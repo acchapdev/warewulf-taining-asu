@@ -51,6 +51,84 @@ The build only needs `package.json`, `package-lock.json`, `index.html`,
 `vite.config.ts`, `tsconfig*.json`, `src/`, `public/`, `tutorial/` and
 `docker/nginx.conf`; everything else in the project folder is ignored.
 
+## Publish on GitHub Pages
+
+The site is fully static (the lessons are bundled into the JavaScript at build
+time and navigation is hash-based), so GitHub can build and host it for free.
+`.github/workflows/pages.yml` runs `npm ci && npm run build` and deploys `dist/`
+on every push to `main` (or `master`).
+
+### 1. Create the repository
+
+On github.com: **New repository**, name it e.g. `warewulf-course`, choose
+**Public**, and do not add a README, .gitignore or licence (the project has its
+own). On a free account Pages only works for public repositories; private-repo
+Pages needs GitHub Pro/Team. Nothing in this course is sensitive.
+
+### 2. Upload the code
+
+From the folder that contains `package.json`:
+
+```bash
+git init -b main
+git add .
+git commit -m "Warewulf 4 course"
+git remote add origin https://github.com/<you>/warewulf-course.git
+git push -u origin main
+```
+
+If you downloaded the files from the Files tab, check these first:
+
+- `repos/` is a clone of upstream Warewulf with its own `.git` — not needed for
+  the site and it would be committed as a broken embedded repo. `.gitignore`
+  excludes it; if your download has no `.gitignore`, delete `repos/` before
+  committing (or run `git rm -r --cached repos`).
+- `node_modules/` and `dist/` must not be committed either (also in
+  `.gitignore`).
+- The workflow file lives in a dot-folder, `.github/workflows/pages.yml`, which
+  a file download may skip. If it is missing, create it on GitHub with
+  **Add file → Create new file**, type `.github/workflows/pages.yml` as the
+  name, and paste the contents from this project.
+
+`git ls-files | wc -l` should show roughly 40 files and well under 1 MB.
+
+### 3. Turn on Pages
+
+Repository **Settings → Pages → Build and deployment → Source: GitHub
+Actions**. Do not pick "Deploy from a branch".
+
+### 4. First deploy
+
+The push from step 2 already starts the workflow; watch it under the
+**Actions** tab (or run it by hand: **Deploy to GitHub Pages → Run workflow**).
+It takes about a minute, then the site is at:
+
+```
+https://<you>.github.io/warewulf-course/
+```
+
+### Updating the site
+
+```bash
+git add -A
+git commit -m "Clarify lesson 6"
+git push
+```
+
+The site rebuilds and redeploys automatically. Editing `tutorial/*.md` is
+enough; no rebuild locally.
+
+### Things to know
+
+- `vite.config.ts` sets `base: "./"`, so the build uses relative paths and works
+  unchanged at `/<repo>/`, at the root of a custom domain, and in the Docker
+  image. Renaming the repo or adding a custom domain (Settings → Pages → Custom
+  domain) needs no config change.
+- Progress checkmarks live in the browser's localStorage per origin, so
+  progress on `github.io` is separate from `localhost:8080` and `localhost:5173`.
+- No secrets or tokens are needed; the workflow uses the built-in
+  `GITHUB_TOKEN` via the `pages` and `id-token` permissions.
+
 ## Layout
 
 ```

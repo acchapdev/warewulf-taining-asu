@@ -12,6 +12,11 @@ dist
 dist-ssr
 *.local
 
+# Upstream Warewulf source cloned for reference (its own git repo, not ours)
+repos/
+uploads/
+.venv/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
