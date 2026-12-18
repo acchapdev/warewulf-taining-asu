@@ -1,0 +1,15 @@
+node_modules
+dist
+dist-ssr
+repos
+labs
+uploads
+.venv
+.git
+.gitignore
+*.log
+.DS_Store
+README.md
+Dockerfile
+docker-compose.yml
+.dockerignore

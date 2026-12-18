@@ -1,0 +1,22 @@
+services:
+  course:
+    build:
+      context: .
+      target: final
+    image: warewulf-course
+    ports:
+      - "8080:80"
+    restart: unless-stopped
+
+  # Editing lessons with live reload: docker compose --profile dev up dev
+  dev:
+    profiles: ["dev"]
+    build:
+      context: .
+      target: dev
+    image: warewulf-course-dev
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./tutorial:/app/tutorial
+      - ./src:/app/src
