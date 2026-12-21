@@ -1,7 +1,7 @@
 ---
 title: OS images
 part: Core
-minutes: 45
+minutes: 50
 order: 4
 ---
 
@@ -114,38 +114,177 @@ Both `shell` and `exec` rebuild the image automatically if anything changed
 into the image by default (`image mounts` in `warewulf.conf`), which is why
 `dnf` works inside.
 
-## Build images from a Containerfile (the production way)
+## Lab: build an image from a Containerfile (the production way)
 
 `wwctl image shell` is fine while learning and for a quick fix. For an image you
 have to maintain, define it in a Containerfile kept in git and build it with
-podman (or docker). Then the image is reproducible, a change to it is a
-reviewable diff, and the next admin can rebuild it.
+podman. Then the image is reproducible, a change to it is a reviewable diff, and
+the next admin can rebuild it. This lab builds `rockylinux-9-custom` from the
+stock Rocky 9 base and adds one package, `htop`, so you can prove the result.
 
-```dockerfile
-# Containerfile
+Prerequisites: podman installed on the head node (`podman --version` prints
+something like `podman version 5.x`). You do **not** need the base image
+imported first — podman pulls it from the registry as part of the build.
+
+Expected output below is trimmed with `…` where the exact text varies (package
+versions, dates, sizes, temporary paths). The lines that matter are shown
+verbatim.
+
+### Step 1 — Make a directory for the recipe
+
+```bash
+mkdir -p ~/warewulf-images/rockylinux-9-custom
+cd ~/warewulf-images/rockylinux-9-custom
+pwd
+```
+
+Expected:
+
+```text
+/home/<you>/warewulf-images/rockylinux-9-custom
+```
+
+No other output. Keep this directory in git later (lesson 15) — the Containerfile
+is the file the next admin needs.
+
+### Step 2 — Write the Containerfile
+
+```bash
+cat > Containerfile <<'EOF'
 FROM ghcr.io/warewulf/warewulf-rockylinux:9
 
-RUN dnf -y install epel-release \
-    && dnf -y install tmux vim-enhanced apptainer \
+RUN dnf -y install htop \
+    && dnf clean all
+EOF
+cat Containerfile
+```
+
+Expected — `cat` prints the file back exactly as written:
+
+```text
+FROM ghcr.io/warewulf/warewulf-rockylinux:9
+
+RUN dnf -y install htop \
     && dnf clean all
 ```
 
+The base must be a **bootable** Warewulf image (see above), not an arbitrary
+Docker Hub image — a plain `rockylinux:9` has no kernel or init system and will
+never boot as a node.
+
+### Step 3 — Build it with podman
+
 ```bash
 podman build . --file Containerfile --tag localhost/rockylinux-9-custom:latest
-sudo wwctl image import --build \
-  "$(podman image mount localhost/rockylinux-9-custom:latest)" rockylinux-9-custom
+```
+
+Expected (first run pulls the base image, so this can take several minutes;
+later runs are cached and fast):
+
+```text
+STEP 1/2: FROM ghcr.io/warewulf/warewulf-rockylinux:9
+…
+STEP 2/2: RUN dnf -y install htop && dnf clean all
+…
+Successfully tagged localhost/rockylinux-9-custom:latest
+```
+
+On an arm64 laptop building for x86_64 nodes, add `--platform linux/amd64`
+(lesson 2, MacBook notes) — otherwise podman builds an arm64 image your nodes
+cannot boot.
+
+### Step 4 — Mount the built image
+
+`wwctl image import` takes a plain directory, not a container image. Mount the
+built image and save the path in a variable so the next step uses the same one:
+
+```bash
+MOUNT="$(podman image mount localhost/rockylinux-9-custom:latest)"
+echo "$MOUNT"
+ls "$MOUNT"
+```
+
+Expected:
+
+```text
+/var/tmp/containers/…/userdata/…   ← path varies; copy it, don't type it
+bin  boot  dev  etc  home  lib  lib64  media  mnt  opt  proc  root  run  sbin  srv  sys  tmp  usr  var
+```
+
+The `…` path is a podman-managed mountpoint. Do not unmount it yet — step 5
+reads from it, and unmounting first is the most common way to break this lab.
+
+### Step 5 — Import it into Warewulf and build the bootable archive
+
+```bash
+sudo wwctl image import --build "$MOUNT" rockylinux-9-custom
+```
+
+Expected (the `dnf`/`podman` progress is gone; only Warewulf's own lines remain):
+
+```text
+Building image: rockylinux-9-custom
+Created image for rockylinux-9-custom: /var/lib/warewulf/provision/images/rockylinux-9-custom.img
+Compressed image for rockylinux-9-custom: /var/lib/warewulf/provision/images/rockylinux-9-custom.img.gz
+```
+
+`--build` packs the chroot into the `.img.gz` nodes download at boot. Without
+it you would need a separate `wwctl image build rockylinux-9-custom` before
+any node could use it.
+
+### Step 6 — Unmount the container image
+
+```bash
 podman image unmount localhost/rockylinux-9-custom:latest
 ```
 
-- The base must be a **bootable** image (one of the Warewulf images above), not
-  an arbitrary Docker Hub image.
-- `podman image mount` gives you a plain directory; `wwctl image import` copies
-  it into `/var/lib/warewulf/chroots/<name>/rootfs` and `--build` packs it.
-- Build for the architecture your nodes run: `podman build --platform linux/amd64`
-  on an arm64 laptop, or `wwctl image import --platform amd64` when importing
-  straight from a registry (lesson 2, MacBook notes).
-- Keep the Containerfile in git next to your overlays — it is the file the next
-  admin needs (lesson 15).
+Expected: no output, exit status 0. Warewulf already copied the files into
+`/var/lib/warewulf/chroots/rockylinux-9-custom/rootfs`, so the mount is no
+longer needed.
+
+### Step 7 — Verify the package really landed
+
+```bash
+wwctl image list --long
+sudo wwctl image exec rockylinux-9-custom -- rpm -q htop
+```
+
+Expected:
+
+```text
+IMAGE NAME            NODES   KERNEL VERSION          CREATION TIME         MODIFICATION TIME       SIZE
+rockylinux-9-custom   0       5.14.0-…el9_4           <date>                <date>                  <size>
+```
+
+```text
+htop-3.3.0-…el9.x86_64
+```
+
+The kernel version, dates and size vary. What must not vary: the image is
+listed, and `rpm -q htop` succeeds — if it prints
+`package htop is not installed`, the import picked up a stale or wrong mount.
+
+### Step 8 — Rebuild from scratch (the payoff)
+
+Change the recipe — add `vim-enhanced` to the `RUN` line — then rebuild and
+re-import:
+
+```bash
+podman build . --file Containerfile --tag localhost/rockylinux-9-custom:latest
+MOUNT="$(podman image mount localhost/rockylinux-9-custom:latest)"
+sudo wwctl image import --build --force "$MOUNT" rockylinux-9-custom
+podman image unmount localhost/rockylinux-9-custom:latest
+sudo wwctl image exec rockylinux-9-custom -- rpm -q vim-enhanced
+```
+
+Expected: the same three `Building image:` / `Created image for:` /
+`Compressed image for:` lines as step 5, then a package line such as
+`vim-enhanced-9.0.…el9.x86_64`. `--force` is required because the name already
+exists; without it the import fails with
+`image name exists, specify --force, --update, or choose a different name`.
+
+That loop — edit a text file, rebuild, re-import — is the whole point. A shell
+session in `wwctl image shell` leaves no such trail.
 
 ## Build
 
@@ -183,9 +322,9 @@ system overlays if you rely on local accounts.
 5. `wwctl image exec rockylinux-9 -- cat /etc/os-release` — prove the change
    persisted.
 6. Look at the chroot from the host: `sudo ls /var/lib/warewulf/chroots/rockylinux-9/rootfs/etc`.
-7. Write a two-line Containerfile that adds one package to the base image, build
-   it with podman, import it as `rockylinux-9-custom`, and confirm the package
-   is there with `wwctl image exec rockylinux-9-custom -- rpm -q <package>`.
+7. Do the Containerfile lab above: build `rockylinux-9-custom` from the base
+   image, import it, and verify `htop` is installed. Then rebuild with
+   `vim-enhanced` added (step 8) and re-verify.
 
 ## Check yourself
 
