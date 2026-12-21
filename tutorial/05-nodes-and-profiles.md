@@ -42,6 +42,10 @@ Node names must be unique. Dots are allowed and used for grouping
 (`n1.cluster`), and hostlist syntax works anywhere a node list is accepted:
 `n[1-4]`, `n[1,3]`, `n[1,5-6]`.
 
+> **If you use `dhcp: template: static`** (lesson 2), `dhcpd.conf` is generated
+> at configure time: run `sudo wwctl configure dhcp` after adding or changing
+> nodes, or the new MAC has no host stanza and the node gets no address.
+
 ## Looking at nodes
 
 ```bash
@@ -201,6 +205,9 @@ sudo wwctl node add n1 --ipaddr=10.0.2.1 --netdev=eth0 \
 5. Add a tag `role=lab` to n1 and confirm it appears in `wwctl node list --all`.
 6. Set `--image=UNDEF` on n1 and check that it still resolves to `rockylinux-9`
    through the profile.
+7. If you set `dhcp: template: static`, run `sudo wwctl configure dhcp` and
+   confirm with `grep -i <MAC> /etc/dhcp/dhcpd.conf` that n1 now has a `host`
+   stanza.
 
 ## Check yourself
 

@@ -148,10 +148,15 @@ overlay instead.
 
 <details><summary>2. Why must Warewulf's DHCP server never see your office network?</summary>
 
-Because it answers PXE/DHCP requests for any client that can reach it, and it
-hands out addresses from the cluster range plus a `next-server` pointing at
-Warewulf. On a shared network it will fight the real DHCP server and hand
-machines a boot pointer they cannot use.
+With the default template it answers PXE/DHCP requests for any client that can
+reach it, and it hands out addresses from the cluster range plus a `next-server`
+pointing at Warewulf. On a shared network it will fight the real DHCP server and
+hand machines a boot pointer they cannot use.
+
+`dhcp: template: static` (lesson 2) narrows it to the MACs in `nodes.conf`, so
+it can safely coexist with other machines — but your own nodes would still be
+racing the other DHCP server for their leases, so keep the provisioning network
+isolated.
 </details>
 
 <details><summary>3. Which overlay would you use to change /etc/hosts on running nodes without rebooting?</summary>

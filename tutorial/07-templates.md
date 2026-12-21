@@ -160,6 +160,22 @@ wwctl overlay info motd etc/motd.ww              # variables used (4.6.5+)
 wwctl overlay info --node n1 --render motd etc/motd.ww
 ```
 
+## Host templates
+
+Warewulf's own service configs are rendered the same way, from *host* overlays
+for the server itself. To see exactly what will be written to
+`/etc/dhcp/dhcpd.conf` before you run `wwctl configure dhcp`:
+
+```bash
+wwctl overlay show dhcpd etc/dhcp/dhcpd.conf.ww --render-host
+```
+
+The same works for `tftproot`, `nfsd`, `hosts` and the rest. Reading
+`dhcpd.conf.ww` also shows what `dhcp: template: static` changes: the
+`host <node>-<netdev> { hardware ethernet ...; fixed-address ...; }` stanzas at
+the bottom are emitted only for that template (lesson 2). If you need different
+DHCP behaviour, copy the overlay to a site overlay and edit it there.
+
 ## Debugging checklist
 
 1. `wwctl overlay show <overlay> <file>.ww --render=<node>` — render it. 90% of

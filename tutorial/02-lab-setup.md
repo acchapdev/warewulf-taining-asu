@@ -22,6 +22,13 @@ session on it — the lab is a means, not the point.
 only have one good machine. Use Path C for evening reading and CLI practice, and
 Path A or B for the boot lessons.
 
+> **VMs are a first-class lab.** A homelab of VMs is enough to practise
+> everything in this course, including Slurm — the outgoing admin runs his own
+> Warewulf lab as a set of VMs (a Warewulf server, two compute nodes, two Slurm
+> nodes and a second federated pair). Raspberry Pis can also work, but the Pi
+> bootloader is different enough from server firmware that the PXE skills
+> transfer poorly to production.
+
 > **Laptops with only Wi-Fi cannot be compute nodes.** PXE needs a wired NIC.
 > A USB Ethernet adapter is fine for the head node, but the *node* must PXE boot
 > from a real wired interface.
@@ -41,12 +48,33 @@ Path A or B for the boot lessons.
   NICs (auto-MDIX). A small 5-port switch is nicer if you add a second node
   later.
 
-### The one rule
+### The one rule (and its one exception)
 
-> **Warewulf's DHCP server must only ever run on the isolated link between the
-> two machines.** If you enable it while the head node is plugged into your home
-> or office network, it will hand out addresses and PXE pointers to real
+> **Keep Warewulf's DHCP server on the isolated link between the two machines.**
+> With the default template it hands leases out of a dynamic range to anyone who
+> asks, so on a shared network it would serve addresses and PXE pointers to real
 > machines.
+
+There is a supported way to make it safe on a shared segment. Set
+`dhcp: template: static` in `warewulf.conf` and re-run `wwctl configure dhcp`.
+The `dhcpd` host template then writes one `host` stanza per node — MAC address
+and `fixed-address` — instead of a dynamic range, so `dhcpd` only answers the
+MACs that are in `nodes.conf`. Three things to know before you rely on it:
+
+- **Clear `range start` / `range end` as well.** The static template still emits
+  the `range` line if they are set, and a range means unknown clients get
+  leases. Check the generated file: `grep -A5 '^subnet' /etc/dhcp/dhcpd.conf`.
+- **Re-run `wwctl configure dhcp` after every node change.** The host stanzas are
+  generated at configure time. A node added afterwards has no stanza and gets no
+  address (see lesson 14).
+- **A node still has to win the DHCP race.** On a segment that has another DHCP
+  server, the node's request may be answered by the other server first, and it
+  will not boot. Static leases make Warewulf's DHCP safe to *coexist* with other
+  machines; they do not turn a shared LAN into a good provisioning network. Use
+  the isolated link for the lab.
+
+The generated file still contains `authoritative;`, so test the setup on your
+lab segment before trusting it on a shared one.
 
 ### Step 1 — Internet for the head node
 
@@ -160,9 +188,25 @@ wwctl node list --all n1                              # what n1's config resolve
 wwctl node status                                     # nothing, until a node boots
 ```
 
-> **Tip:** on Apple Silicon, `wwctl image import` pulls the arm64 variant of the
-> image automatically. Overlays and templates are architecture-independent, so
-> the skills transfer 1:1 to your x86_64 work cluster.
+> **Tip — architecture.** `wwctl image import` pulls the platform of the machine
+> it runs on (arm64 on Apple Silicon, x86_64 on Intel) unless you say otherwise.
+> Choose the source architecture with `--platform` (alias `--arch`) or the
+> `WAREWULF_OCI_PLATFORM` environment variable — Warewulf is happy to serve
+> images of a different architecture than the server:
+
+```bash
+sudo wwctl image import --build --platform amd64 \
+  docker://ghcr.io/warewulf/warewulf-rockylinux:9 rockylinux-9
+```
+
+> To also *run* commands in a foreign-architecture image (`wwctl image shell`,
+> `wwctl image exec`), register QEMU's binfmt handlers once on the server:
+> `sudo podman run --rm --privileged multiarch/qemu-user-static --reset -p yes`.
+> When the server and the nodes differ in architecture, also add the matching
+> `wwclient` overlay (`wwclient.x86_64` or `wwclient.aarch64`) to the node's
+> system overlays. Overlays and templates are architecture-independent, so
+> everything you learn on the Mac transfers to the x86_64 work cluster. Details:
+> [image architecture](https://warewulf.org/docs/main/images/images.html#image-architecture).
 
 ---
 
@@ -176,10 +220,15 @@ only works over a wired Ethernet NIC. Wi-Fi requires an OS and a supplicant.
 
 <details><summary>You plugged the head node into the office network and ran <code>wwctl configure dhcp</code>. What did you just do?</summary>
 
-You started a DHCP server on the office LAN that hands out cluster addresses
-(10.0.1.x) and a `next-server` pointing at your head node. Any machine that
-broadcasts a DHCP request may get an unusable lease. Stop `dhcpd` immediately,
-move the interface to the isolated link, and only then re-enable it.
+With the default template, you started a DHCP server on the office LAN that
+hands out cluster addresses (10.0.1.x) and a `next-server` pointing at your head
+node. Any machine that broadcasts a DHCP request may get an unusable lease. Stop
+`dhcpd` immediately, move the interface to the isolated link, and only then
+re-enable it.
+
+If you had set `dhcp: template: static` (and cleared the range) first, only the
+MACs in `nodes.conf` would be answered — but your nodes would still be racing
+the office DHCP server for their own leases.
 </details>
 
 ## Going deeper

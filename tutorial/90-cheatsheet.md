@@ -68,6 +68,8 @@ wwctl profile edit default
 
 ```bash
 wwctl image import --build docker://ghcr.io/warewulf/warewulf-rockylinux:9 rockylinux-9
+wwctl image import --build --platform amd64 docker://... rockylinux-9   # other arch than the server
+wwctl image import --build "$(podman image mount localhost/myimg:latest)" myimg  # from a Containerfile build
 wwctl image list --long
 wwctl image kernels
 wwctl image shell rockylinux-9
@@ -88,6 +90,7 @@ wwctl overlay create motd
 wwctl overlay import --parents motd /etc/motd
 wwctl overlay edit motd /etc/motd.ww
 wwctl overlay show motd /etc/motd.ww --render=n1
+wwctl overlay show dhcpd etc/dhcp/dhcpd.conf.ww --render-host   # server-side (host) templates
 wwctl overlay info motd etc/motd.ww          # 4.6.5+
 wwctl overlay chown motd /etc/motd root root
 wwctl overlay chmod motd /etc/motd 0644

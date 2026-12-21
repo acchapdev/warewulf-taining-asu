@@ -103,6 +103,15 @@ Write the answers down; this is the real handover.
 16. What monitoring exists, and what pages someone at 2 a.m.?
 17. What is the known-issues list — the things that are broken but tolerated?
 
+**About site deviations (where the cluster is not the upstream default)**
+18. Is `dhcp: template` `default` or `static`? Is `dhcpd` on an isolated
+    provisioning segment or shared with other machines?
+19. The outgoing admin says disk provisioning is a custom script, not Ignition
+    (no Ignition packages for Rocky 8, and heterogeneous hardware). Where is
+    the script, which nodes run it, and how do you change a disk layout?
+20. Are images built from a Containerfile, or edited in place with
+    `wwctl image shell`? Where is the build source kept?
+
 ## Risk list: what usually bites a new owner
 
 | Risk | Why it matters | What to do |
@@ -110,8 +119,9 @@ Write the answers down; this is the real handover.
 | Undocumented site overlays | the real config lives here, not in the docs | read every file; write it down |
 | Shadowed distribution overlays | upstream fixes silently hidden | `wwctl overlay list`, decide per overlay |
 | Hand-built images | cannot be reproduced; upgrade is scary | write a Dockerfile/build script from the current image |
+| Custom disk script instead of Ignition | not the documented path; no upstream fixes or docs | read it, document it, test it on a spare node |
 | No tested backup of `nodes.conf` | lose the registry, lose the cluster | back it up today; test a restore |
-| DHCP on a shared network | a Warewulf restart can disrupt other machines | verify the VLAN/segment |
+| DHCP on a shared network | with the default template, a Warewulf restart can disrupt other machines | verify the VLAN/segment; `dhcp: template: static` if it must be shared |
 | Secrets in overlays over HTTP | image/overlay download by anyone on the segment | asset keys, TLS, VLAN |
 | Single head node | one disk failure takes the cluster down | document the rebuild procedure |
 | Version drift between server and image | `warewulf-dracut`, `wwclient` mismatches | track versions in one place |
@@ -181,6 +191,11 @@ Copy this into your notes and fill it in as you go.
 - Site overlays and their purpose:
 - Overlays shadowing distribution overlays:
 - Templates generated from nodes.conf:
+
+## Site deviations from upstream
+- DHCP template (default / static), provisioning segment isolated or shared:
+- Disk provisioning (custom script, not Ignition): path, what it does, owner
+- Image build source (Containerfile / script / hand-edited):
 
 ## Services on the head node
 - Slurm: version, controller, config source

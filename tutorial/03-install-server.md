@@ -125,6 +125,8 @@ The keys worth understanding now:
   nothing boots.
 - **`dhcp:range start/end`** must be inside `network` and must not overlap the
   static addresses you give nodes (this course uses `10.0.2.x` for nodes).
+- **`dhcp:template`** is `default` (dynamic range) or `static` (one `host`
+  stanza per node, no range — see lesson 2 for when that is safe).
 - **`secure: true`** is what you want (the packaged file ships with `false`; the
   docs treat `true` as the default when the key is unset). It means the runtime
   overlay and `/files/` are only served to clients connecting from a privileged

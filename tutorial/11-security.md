@@ -111,7 +111,8 @@ the strongest per-node control and the most involved to set up.
 
 ## What to check when you take over
 
-1. Is the provisioning network isolated (VLAN or physically separate)?
+1. Is the provisioning network isolated (VLAN or physically separate)? If not,
+   is `dhcp: template` set to `static`?
 2. Are overlay files that contain secrets served over HTTP to anyone?
 3. Is TLS on? Is `warewulf: secure` still `true`?
 4. Who can reach DHCP/TFTP/9873 from outside the cluster network?

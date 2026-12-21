@@ -64,12 +64,36 @@ This is untested here and QEMU's socket netdev is fussy about multiple clients.
 Treat it as a weekend experiment, not a requirement: **the boot lessons are much
 easier on the two spare PCs**, where the firmware does the PXE work for you.
 
+## Architecture: arm64 server, x86_64 nodes
+
+The Warewulf server on an Apple Silicon Mac runs the `aarch64` RPM, but the
+images it serves do not have to match it. `wwctl image import` takes the
+platform of the server unless you pass `--platform` (alias `--arch`) or set
+`WAREWULF_OCI_PLATFORM`:
+
+```bash
+sudo wwctl image import --build --platform amd64 \
+  docker://ghcr.io/warewulf/warewulf-rockylinux:9 rockylinux-9
+```
+
+To *run* commands in a foreign-architecture image (`wwctl image shell`,
+`wwctl image exec`), register QEMU's binfmt handlers once on the server:
+
+```bash
+sudo podman run --rm --privileged multiarch/qemu-user-static --reset -p yes
+```
+
+When the server and the nodes differ in architecture, also add the matching
+`wwclient` overlay to the node's system overlays (`wwclient.x86_64` for x86_64
+nodes). Overlays and templates are architecture-independent, so everything you
+learn on the Mac transfers to the x86_64 work cluster.
+
 ## Practical advice
 
 - Do lessons 3–7 and 11–15 on the MacBook VM; do lesson 8 (first boot) and
   lesson 10 (IPMI) on the spare hardware.
-- On Apple Silicon use the `aarch64` Warewulf RPM and arm64 images; everything
-  in the templates and overlays is identical to x86_64.
+- On Apple Silicon use the `aarch64` Warewulf RPM; build x86_64 images with
+  `--platform amd64` when you want them to match production.
 - Keep the VM's disk at 30 GB or more — images are 1–2 GB each and the OCI cache
   adds more.
 - `wwctl image import` needs internet from inside the VM; UTM's shared network

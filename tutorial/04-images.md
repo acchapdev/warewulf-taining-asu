@@ -114,6 +114,39 @@ Both `shell` and `exec` rebuild the image automatically if anything changed
 into the image by default (`image mounts` in `warewulf.conf`), which is why
 `dnf` works inside.
 
+## Build images from a Containerfile (the production way)
+
+`wwctl image shell` is fine while learning and for a quick fix. For an image you
+have to maintain, define it in a Containerfile kept in git and build it with
+podman (or docker). Then the image is reproducible, a change to it is a
+reviewable diff, and the next admin can rebuild it.
+
+```dockerfile
+# Containerfile
+FROM ghcr.io/warewulf/warewulf-rockylinux:9
+
+RUN dnf -y install epel-release \
+    && dnf -y install tmux vim-enhanced apptainer \
+    && dnf clean all
+```
+
+```bash
+podman build . --file Containerfile --tag localhost/rockylinux-9-custom:latest
+sudo wwctl image import --build \
+  "$(podman image mount localhost/rockylinux-9-custom:latest)" rockylinux-9-custom
+podman image unmount localhost/rockylinux-9-custom:latest
+```
+
+- The base must be a **bootable** image (one of the Warewulf images above), not
+  an arbitrary Docker Hub image.
+- `podman image mount` gives you a plain directory; `wwctl image import` copies
+  it into `/var/lib/warewulf/chroots/<name>/rootfs` and `--build` packs it.
+- Build for the architecture your nodes run: `podman build --platform linux/amd64`
+  on an arm64 laptop, or `wwctl image import --platform amd64` when importing
+  straight from a registry (lesson 2, MacBook notes).
+- Keep the Containerfile in git next to your overlays — it is the file the next
+  admin needs (lesson 15).
+
 ## Build
 
 ```bash
@@ -150,6 +183,9 @@ system overlays if you rely on local accounts.
 5. `wwctl image exec rockylinux-9 -- cat /etc/os-release` — prove the change
    persisted.
 6. Look at the chroot from the host: `sudo ls /var/lib/warewulf/chroots/rockylinux-9/rootfs/etc`.
+7. Write a two-line Containerfile that adds one package to the base image, build
+   it with podman, import it as `rockylinux-9-custom`, and confirm the package
+   is there with `wwctl image exec rockylinux-9-custom -- rpm -q <package>`.
 
 ## Check yourself
 
@@ -171,6 +207,13 @@ node gets the same file. Overlays are rendered per node and rebuilt in seconds.
 `wwctl image kernels` lists kernels per image and marks the default;
 `wwctl node list --all <node>` shows the effective `Kernel.Version`/`Kernel.Override`
 after node and profile settings are merged.
+</details>
+
+<details><summary>Why is a Containerfile better than <code>wwctl image shell</code> for a production image?</summary>
+
+The Containerfile is the recipe: it can be reviewed, versioned, rebuilt after a
+base image update, and handed over. Edits made in a shell exist only inside the
+chroot — nobody can tell what was changed or reproduce the image.
 </details>
 
 ## Going deeper

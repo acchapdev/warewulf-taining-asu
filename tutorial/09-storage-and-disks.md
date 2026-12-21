@@ -123,6 +123,15 @@ How it behaves:
 Debugging: `journalctl -u ignition-ww4-disks.service` on the node, and look at
 `/warewulf/ignition.json`.
 
+> **How ASU does it (from the outgoing admin).** The Ignition path above is the
+> official method and works well on Rocky Linux 9, but it is *not* what your
+> site uses. Ignition has no packages for Rocky Linux 8, and a heterogeneous
+> fleet makes declaring every disk statically in `nodes.conf` painful, so ASU
+> provisions disks with a **custom script** instead. Learn Ignition anyway — it
+> is the documented way and what upgrades will assume — then find the site's
+> script on the production cluster, read it, and write down what it does
+> (lesson 15).
+
 ## Where did my RAM go?
 
 The image lives in memory. Whether that memory can be reclaimed depends on the

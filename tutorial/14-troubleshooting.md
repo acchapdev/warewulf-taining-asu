@@ -63,6 +63,10 @@ sudo systemctl restart warewulfd
 - `dhcpd` not running, or bound to the wrong interface.
 - `dhcp: range start/end` outside `network`/`netmask` — `dhcpd` refuses to start.
 - Another DHCP server on the same segment.
+- Using `dhcp: template: static` and adding a node without re-running
+  `wwctl configure dhcp` — the new MAC has no `host` stanza in `dhcpd.conf`, so
+  `dhcpd` ignores it. Check `grep -i <mac> /etc/dhcp/dhcpd.conf`, then
+  `sudo wwctl configure dhcp`.
 - Check: `journalctl -u dhcpd`, `tcpdump -ni <nic> port 67 or port 68`.
 
 ### 2. DHCP works, TFTP times out
